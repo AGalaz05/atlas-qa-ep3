@@ -56,10 +56,12 @@ router.post("/login", async (req, res) => {
       { expiresIn: "2h" }
     );
 
-    await pool.query(
-      "INSERT INTO auditoria (usuario_id, accion) VALUES ($1, $2)",
-      [user.nombre_usuario, "LOGIN: usuario inició sesión"]
-    );
+await pool.query(
+  "INSERT INTO auditoria (usuario_id, accion) VALUES ($1, $2)",
+  [user.nombre_usuario, "LOGIN: usuario inició sesión"]
+);
+
+res.json({ token });
 
     res.json({ token });
   } catch (err) {

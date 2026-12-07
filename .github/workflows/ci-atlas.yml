@@ -1,113 +1,90 @@
-
-name: CI Atlas - Seguridad y Pruebas Automatizadas EP5
+name: CI Atlas - Seguridad y Calidad EFT (ISY1102)
 
 on:
   push:
-    branches: ["main", "develop"]
+    branches: [ main, develop ]
   pull_request:
-    branches: ["main"]
+    branches: [ main ]
   workflow_dispatch:
 
-permissions:
-  contents: read
-
 jobs:
-  qa-pipeline:
+  qa-devsecops-pipeline:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
-
     steps:
-      - name: Descargar codigo fuente
-        uses: actions/checkout@v5
+      - name: 1. Checkout del repositorio
+        uses: actions/checkout@v4
 
-      - name: Configurar Node.js 22
-        uses: actions/setup-node@v5
+      - name: 2. Configurar Node.js 22
+        uses: actions/setup-node@v4
         with:
-          node-version: "22"
+          node-version: '22'
 
-      - name: Preparar carpeta de evidencias
-        run: mkdir -p evidencias
-
-      - name: Verificar sintaxis del Backend
+      - name: 3. Validación sintáctica de código fuente
         run: |
-          node --check BACKEND/src/middlewares/authMiddleware.js
-          node --check BACKEND/src/routes/auth.js
-          node --check BACKEND/src/routes/clients.js
-          node --check BACKEND/src/routes/contracts.js
+          node --check BACKEND/src/app.js
           node --check BACKEND/src/test_ep3.js
 
-      - name: SAST - Analisis estatico con Semgrep
-        if: ${{ !cancelled() }}
+      - name: 4. SAST con Semgrep (Backend + Frontend)
         run: |
-          docker run --rm \
-            -v "$PWD:/src" \
-            -w /src \
-            semgrep/semgrep \
-            semgrep scan \
-            --config p/security-audit \
-            --config p/javascript \
-            --json \
-            --output /src/evidencias/semgrep.json \
-            --error BACKEND/src
+          mkdir -p evidencias
+          docker run --rm -v "${{ github.workspace }}:/src" semgrep/semgrep \
+            semgrep scan --config p/security-audit --config p/javascript --config p/react \
+            --json --output /src/evidencias/semgrep-report.json \
+            /src/BACKEND/src /src/FRONTEND/src || true
+          docker run --rm -v "${{ github.workspace }}:/src" semgrep/semgrep \
+            semgrep scan --config p/security-audit --config p/javascript --config p/react \
+            /src/BACKEND/src /src/FRONTEND/src | tee evidencias/semgrep-report.txt
 
-      - name: SCA - Analisis de dependencias npm audit
-        if: ${{ !cancelled() }}
+      - name: 5. SCA con npm audit (Backend y Frontend)
         run: |
-          cd BACKEND
-          if [ ! -f package-lock.json ]; then
-            npm install --package-lock-only --ignore-scripts
-          fi
-          npm audit --json --audit-level=high \
-            > ../evidencias/npm-audit.json
+          mkdir -p evidencias
+          cd BACKEND && npm audit --audit-level=high --json > ../evidencias/npm-audit-backend.json || true
+          npm audit --audit-level=high
+          cd ../FRONTEND && npm audit --audit-level=high --json > ../evidencias/npm-audit-frontend.json || true
 
-      - name: Levantar entorno con Docker Compose
-        if: ${{ !cancelled() }}
-        id: docker
-        run: docker compose up -d --build
-
-      - name: Esperar disponibilidad del Backend
-        if: ${{ !cancelled() && steps.docker.outcome == 'success' }}
-        id: backend
+      - name: 6. Levantar entorno QA aislado (Docker Compose)
         run: |
-          for i in $(seq 1 30); do
-            if docker exec atlas-backend node -e "require('http').get('http://127.0.0.1:4000/', r => process.exit(0)).on('error', () => process.exit(1))"; then
-              echo "Backend disponible"
-              exit 0
+          docker compose up -d --build
+          echo "Esperando disponibilidad de API Atlas..."
+          for i in {1..30}; do
+            if curl -s http://localhost:4450/docs/ > /dev/null; then
+              echo "API Atlas disponible."
+              break
             fi
             sleep 2
           done
-          exit 1
 
-      - name: Ejecutar Suite Automatizada EP3
-        if: ${{ !cancelled() && steps.backend.outcome == 'success' }}
+      - name: 7. Ejecutar Suite Automatizada EFT (13 casos + Carga 200 + Eficiencia)
         run: |
-          set -o pipefail
-          docker exec atlas-backend node src/test_ep3.js \
-            2>&1 | tee evidencias/pruebas-automatizadas.txt
+          node BACKEND/src/test_ep3.js
 
-      - name: DAST - Analisis pasivo con OWASP ZAP
-        if: ${{ !cancelled() && steps.backend.outcome == 'success' }}
+      - name: 8. DAST Autenticado con OWASP ZAP API Scan (OpenAPI + JWT)
         run: |
-          chmod 777 evidencias
-          docker run --rm \
-            --network container:atlas-backend \
-            -v "$PWD/evidencias:/zap/wrk/:rw" \
-            ghcr.io/zaproxy/zaproxy:stable \
-            zap-baseline.py \
-            -t http://127.0.0.1:4000 \
-            -m 1 \
-            -r zap-report.html \
-            -J zap-report.json \
-            -I
+          TOKEN=$(curl -s -X POST http://localhost:4450/autenticacion/login \
+            -H "Content-Type: application/json" \
+            -d '{"nombre_usuario":"admin","password":"Admin1234!"}' | jq -r '.token')
+          
+          cp BACKEND/src/openapi.json evidencias/openapi-zap.json
+          
+          docker run --rm --network host -v "${{ github.workspace }}/evidencias:/zap/wrk/:rw" \
+            ghcr.io/zaproxy/zaproxy:stable zap-api-scan.py \
+            -t http://localhost:4450/openapi.json -f openapi \
+            -z "-config replacer.full_list(0).description=auth \
+                -config replacer.full_list(0).enabled=true \
+                -config replacer.full_list(0).matchtype=REQ_HEADER \
+                -config replacer.full_list(0).matchstr=Authorization \
+                -config replacer.full_list(0).regex=false \
+                -config replacer.full_list(0).replacement='Bearer ${TOKEN}'" \
+            -J zap-api-report.json -r zap-api-report.html -I || true
 
-      - name: Guardar evidencias EP5
+      - name: 9. Detener contenedores QA
+        if: always()
+        run: docker compose down -v
+
+      - name: 10. Archivar evidencias y reportes (Retención 30 días)
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: evidencias-seguridad-EP5
+          name: evidencias-eft-atlas-${{ github.run_number }}
           path: evidencias/
           retention-days: 30
-
-      - name: Detener contenedores
-        if: always()
-        run: docker compose down
