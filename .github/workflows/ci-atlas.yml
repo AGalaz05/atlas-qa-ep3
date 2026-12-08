@@ -54,6 +54,18 @@ jobs:
             sleep 2
           done
 
+          - name: 6.5. Sembrar datos QA aislados en PostgreSQL
+        run: |
+          docker compose exec -T postgres psql -U postgres -d atlas -c "
+            INSERT INTO empresas (id, nombre, correo) OVERRIDING SYSTEM VALUE VALUES (1, 'Empresa QA Alpha', 'alpha@qa.cl') ON CONFLICT DO NOTHING;
+            INSERT INTO empresas (id, nombre, correo) OVERRIDING SYSTEM VALUE VALUES (2, 'Empresa QA Beta', 'beta@qa.cl') ON CONFLICT DO NOTHING;
+            INSERT INTO usuarios (id, nombre_usuario, contrasena_hash, correo) OVERRIDING SYSTEM VALUE VALUES (1, 'admin_qa', 'AdminQA1234!', 'admin@qa.cl') ON CONFLICT DO NOTHING;
+            INSERT INTO usuarios (id, nombre_usuario, contrasena_hash, correo) OVERRIDING SYSTEM VALUE VALUES (2, 'editor_qa', 'EditorQA1234!', 'editor@qa.cl') ON CONFLICT DO NOTHING;
+            INSERT INTO empresa_usuarios (empresa_id, usuario_id, rol_id) VALUES (1, 1, 1) ON CONFLICT DO NOTHING;
+            INSERT INTO empresa_usuarios (empresa_id, usuario_id, rol_id) VALUES (1, 2, 2) ON CONFLICT DO NOTHING;
+            INSERT INTO clientes (id, nombre, correo, empresa_id) OVERRIDING SYSTEM VALUE VALUES (999, 'Cliente Empresa Beta', 'secreto@beta.cl', 2) ON CONFLICT DO NOTHING;
+          "
+
       - name: 7. Ejecutar Suite Automatizada EFT (13 casos + Carga 200 + Eficiencia)
         run: |
           node BACKEND/src/test_ep3.js
@@ -62,8 +74,7 @@ jobs:
         run: |
           TOKEN=$(curl -s -X POST http://localhost:4450/autenticacion/login \
             -H "Content-Type: application/json" \
-            -d '{"nombre_usuario":"admin","password":"Admin1234!"}' | jq -r '.token')
-          
+            -d '{"nombre_usuario":"admin_qa","password":"AdminQA1234!"}' | jq -r '.token')
           cp BACKEND/src/openapi.json evidencias/openapi-zap.json
           
           docker run --rm --network host -v "${{ github.workspace }}/evidencias:/zap/wrk/:rw" \

@@ -3,11 +3,10 @@ import fs from 'fs';
 import path from 'path';
 
 const BASE_URL = process.env.API_URL || 'http://localhost:4450';
-const ADMIN_USER = process.env.QA_ADMIN_USER || 'admin';
-const ADMIN_PASS = process.env.QA_ADMIN_PASS || 'Admin1234!';
-const EDITOR_USER = process.env.QA_EDITOR_USER || 'editor';
-const EDITOR_PASS = process.env.QA_EDITOR_PASS || 'Editor1234!';
-
+const ADMIN_USER = process.env.QA_ADMIN_USER || 'admin_qa';
+const ADMIN_PASS = process.env.QA_ADMIN_PASS || 'AdminQA1234!';
+const EDITOR_USER = process.env.QA_EDITOR_USER || 'editor_qa';
+const EDITOR_PASS = process.env.QA_EDITOR_PASS || 'EditorQA1234!';
 // Tiempo cronometrado en ejecución manual equivalente (13 casos en Postman/Swagger + métricas): 24 min = 1,440,000 ms
 const TIEMPO_MANUAL_MS = 1440000;
 
@@ -134,7 +133,7 @@ async function ejecutarSuite() {
 
   // 8. CP-SEC-02: Aislamiento multiempresa / IDOR (RB-2 / ASVS V4.2 / Ley 21.719 Art. 14 ter)
   try {
-    const res = await fetch(`${BASE_URL}/clientes/999999`, {
+    const res = await fetch(`${BASE_URL}/clientes/999`, {
       headers: { 'Authorization': `Bearer ${tokenAdmin}` }
     });
     const ok = res.status === 403 || res.status === 404;
