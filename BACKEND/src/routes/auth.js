@@ -56,17 +56,15 @@ router.post("/login", async (req, res) => {
       { expiresIn: "2h" }
     );
 
-await pool.query(
-  "INSERT INTO auditoria (usuario_id, accion) VALUES ($1, $2)",
-  [user.nombre_usuario, "LOGIN: usuario inició sesión"]
-);
+    await pool.query(
+      "INSERT INTO auditoria (usuario_id, accion) VALUES ($1, $2)",
+      [user.nombre_usuario, "LOGIN: usuario inició sesión"]
+    );
 
-res.json({ token });
-
-    res.json({ token });
+    return res.json({ token });
   } catch (err) {
     console.error(err);
-    res.status(500).json({ error: "Error en login", glosa: err.message || err.toString() });
+    return res.status(500).json({ error: "Error en login", glosa: err.message || err.toString() });
   }
 });
 
