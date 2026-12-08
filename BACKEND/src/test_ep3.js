@@ -3,10 +3,10 @@ import fs from 'fs';
 import path from 'path';
 
 const BASE_URL = process.env.API_URL || 'http://localhost:4450';
-const ADMIN_USER = process.env.QA_ADMIN_USER || 'admin_qa';
-const ADMIN_PASS = process.env.QA_ADMIN_PASS || 'AdminQA1234!';
-const EDITOR_USER = process.env.QA_EDITOR_USER || 'editor_qa';
-const EDITOR_PASS = process.env.QA_EDITOR_PASS || 'EditorQA1234!';
+const ADMIN_USER = process.env.QA_ADMIN_USER || 'admin';
+const ADMIN_PASS = process.env.QA_ADMIN_PASS || 'admin';
+const EDITOR_USER = process.env.QA_EDITOR_USER || 'editor';
+const EDITOR_PASS = process.env.QA_EDITOR_PASS || 'editor';
 // Tiempo cronometrado en ejecución manual equivalente (13 casos en Postman/Swagger + métricas): 24 min = 1,440,000 ms
 const TIEMPO_MANUAL_MS = 1440000;
 

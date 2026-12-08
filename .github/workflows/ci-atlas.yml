@@ -54,19 +54,15 @@ jobs:
             sleep 2
           done
 
-      - name: 7. Sembrar datos QA aislados en PostgreSQL
-        run: |
-          docker exec -i atlas-postgres psql -U postgres -d atlas < BACKEND/sql/seed-qa.sql
-
-      - name: 8. Ejecutar Suite Automatizada EFT (14 casos + Carga 200 + Eficiencia)
+      - name: 7. Ejecutar Suite Automatizada EFT (14 casos + Carga 200 + Eficiencia)
         run: |
           node BACKEND/src/test_ep3.js
 
-      - name: 9. DAST Autenticado con OWASP ZAP API Scan (OpenAPI + JWT)
+      - name: 8. DAST Autenticado con OWASP ZAP API Scan (OpenAPI + JWT)
         run: |
           TOKEN=$(curl -s -X POST http://localhost:4450/autenticacion/login \
             -H "Content-Type: application/json" \
-            -d '{"nombre_usuario":"admin_qa","password":"AdminQA1234!"}' | jq -r '.token')
+            -d '{"nombre_usuario":"admin","password":"admin"}' | jq -r '.token')
           cp BACKEND/src/openapi.json evidencias/openapi-zap.json
           docker run --rm --network host -v "${{ github.workspace }}/evidencias:/zap/wrk/:rw" \
             ghcr.io/zaproxy/zaproxy:stable zap-api-scan.py \
@@ -74,11 +70,11 @@ jobs:
             -z "-config replacer.full_list(0).description=auth -config replacer.full_list(0).enabled=true -config replacer.full_list(0).matchtype=REQ_HEADER -config replacer.full_list(0).matchstr=Authorization -config replacer.full_list(0).regex=false -config replacer.full_list(0).replacement='Bearer ${TOKEN}'" \
             -J zap-api-report.json -r zap-api-report.html -I || true
 
-      - name: 10. Detener contenedores QA
+      - name: 9. Detener contenedores QA
         if: always()
         run: docker compose down -v
 
-      - name: 11. Archivar evidencias y reportes (Retencion 30 dias)
+      - name: 10. Archivar evidencias y reportes (Retencion 30 dias)
         if: always()
         uses: actions/upload-artifact@v4
         with:
