@@ -9,13 +9,10 @@ echo "========================================="
 sleep 2
 
 # Procesar el dump eliminando comandos problemáticos y ejecutarlo
-# Eliminamos DROP DATABASE, CREATE DATABASE, CREATE SCHEMA public y reemplazamos \connect atlas
 echo "Procesando dump-atlas.sql..."
 
-# Crear un archivo temporal procesado
 PROCESSED_DUMP="/tmp/dump-processed.sql"
 
-# Procesar el dump
 grep -v "^DROP DATABASE" /tmp/dump-atlas.sql | \
 grep -v "^CREATE DATABASE" | \
 grep -v "^ALTER DATABASE atlas" | \
@@ -27,6 +24,11 @@ sed "s/\\\\connect $POSTGRES_DB/\\\\c $POSTGRES_DB/g" > "$PROCESSED_DUMP"
 echo "Cargando dump procesado en la base de datos $POSTGRES_DB..."
 psql -v ON_ERROR_STOP=0 --username "$POSTGRES_USER" --dbname "$POSTGRES_DB" < "$PROCESSED_DUMP"
 
+if [ -f /tmp/20261207_multi_documentos.sql ]; then
+  echo "Aplicando migración multi-documentos (20261207_multi_documentos.sql)..."
+  psql -v ON_ERROR_STOP=1 --username "$POSTGRES_USER" --dbname "$POSTGRES_DB" < /tmp/20261207_multi_documentos.sql
+fi
+
 # Verificar que las tablas se crearon
 echo "Verificando tablas creadas..."
 TABLE_COUNT=$(psql -t -A --username "$POSTGRES_USER" --dbname "$POSTGRES_DB" -c "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = 'public';")
@@ -35,4 +37,3 @@ echo "Tablas creadas: $TABLE_COUNT"
 echo "========================================="
 echo "Base de datos inicializada correctamente."
 echo "========================================="
-

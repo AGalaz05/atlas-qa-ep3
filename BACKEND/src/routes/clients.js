@@ -4,6 +4,25 @@ const { verificarToken, soloAdministrador } = require("../middlewares/authMiddle
 
 const router = express.Router();
 
+function validarDatosCliente({ nombre, correo, telefono, direccion }) {
+  const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+  const contieneHTML = [nombre, correo, telefono, direccion].some(
+    (campo) => typeof campo === "string" && /[<>]/.test(campo)
+  );
+
+  if (
+    typeof nombre !== "string" ||
+    nombre.trim().length < 2 ||
+    typeof correo !== "string" ||
+    !emailRegex.test(correo.trim()) ||
+    contieneHTML
+  ) {
+    return "Verifica nombre obligatorio, correo válido y ausencia de caracteres HTML.";
+  }
+
+  return null;
+}
+
 router.post("/", verificarToken, soloAdministrador, async (req, res) => {
   const {
     nombre, correo, telefono, direccion, es_empresa = false,
@@ -15,6 +34,14 @@ router.post("/", verificarToken, soloAdministrador, async (req, res) => {
     direccion_region = null, sitio_web = null, telefono_corporativo = null,
     metodo_pago = null, dia_pago = null, moneda = null,
   } = req.body;
+
+  const errorValidacion = validarDatosCliente({ nombre, correo, telefono, direccion });
+  if (errorValidacion) {
+    return res.status(400).json({
+      error: "Datos de entrada inválidos",
+      glosa: errorValidacion,
+    });
+  }
 
   try {
     if (!req.user.empresaId) {
@@ -30,7 +57,7 @@ router.post("/", verificarToken, soloAdministrador, async (req, res) => {
         metodo_pago, dia_pago, moneda, empresa_id
       ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24, $25, $26) RETURNING *`,
       [
-        nombre, correo, telefono, direccion, es_empresa, nombre_banco, numero_cuenta, titular_cuenta,
+        nombre.trim(), correo.trim(), telefono, direccion, es_empresa, nombre_banco, numero_cuenta, titular_cuenta,
         rut, nombre_fantasia, giro_actividad_economica, nombre_representante, cargo_representante,
         correo_representante, telefono_representante, relacion_representante, direccion_calle,
         direccion_numero, direccion_ciudad, direccion_region, sitio_web, telefono_corporativo,
@@ -40,7 +67,7 @@ router.post("/", verificarToken, soloAdministrador, async (req, res) => {
 
     await pool.query(
       "INSERT INTO auditoria (usuario_id, accion) VALUES ($1, $2)",
-      [req.user.nombreUsuario || null, `CLIENTES_CREAR: creó cliente ${nombre}`]
+      [req.user.nombreUsuario || null, `CLIENTES_CREAR: creó cliente ${nombre.trim()}`]
     );
 
     res.status(201).json(result.rows[0]);
@@ -107,6 +134,14 @@ router.put("/:id", verificarToken, soloAdministrador, async (req, res) => {
     metodo_pago = null, dia_pago = null, moneda = null,
   } = req.body;
 
+  const errorValidacion = validarDatosCliente({ nombre, correo, telefono, direccion });
+  if (errorValidacion) {
+    return res.status(400).json({
+      error: "Datos de entrada inválidos",
+      glosa: errorValidacion,
+    });
+  }
+
   try {
     const result = await pool.query(
       `UPDATE clientes SET 
@@ -117,7 +152,7 @@ router.put("/:id", verificarToken, soloAdministrador, async (req, res) => {
         metodo_pago=$23, dia_pago=$24, moneda=$25
       WHERE id=$26 AND empresa_id = $27 RETURNING *`,
       [
-        nombre, correo, telefono, direccion, es_empresa, nombre_banco, numero_cuenta, titular_cuenta,
+        nombre.trim(), correo.trim(), telefono, direccion, es_empresa, nombre_banco, numero_cuenta, titular_cuenta,
         rut, nombre_fantasia, giro_actividad_economica, nombre_representante, cargo_representante,
         correo_representante, telefono_representante, relacion_representante, direccion_calle,
         direccion_numero, direccion_ciudad, direccion_region, sitio_web, telefono_corporativo,

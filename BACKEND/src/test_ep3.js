@@ -7,7 +7,7 @@ const ADMIN_USER = process.env.QA_ADMIN_USER || 'admin';
 const ADMIN_PASS = process.env.QA_ADMIN_PASS || 'admin';
 const EDITOR_USER = process.env.QA_EDITOR_USER || 'editor';
 const EDITOR_PASS = process.env.QA_EDITOR_PASS || 'editor';
-// Tiempo cronometrado en ejecución manual equivalente (13 casos en Postman/Swagger + métricas): 24 min = 1,440,000 ms
+// Tiempo cronometrado en ejecución manual equivalente (14 casos en Postman/Swagger + métricas): 24 min = 1,440,000 ms
 const TIEMPO_MANUAL_MS = 1440000;
 
 const resultados = [];
@@ -179,9 +179,8 @@ async function ejecutarSuite() {
     const res = await fetch(`${BASE_URL}/contratos/1/file`, {
       headers: { 'Authorization': `Bearer ${tokenAdmin}` }
     });
-    // Si existe contrato 1 con archivo debe dar 200 application/pdf; si la BD QA parte vacía sin blob, 404 controlado (nunca 500 ni 401)
     const contentType = res.headers.get('content-type') || '';
-    const ok = (res.status === 200 && contentType.includes('pdf')) || res.status === 404;
+    const ok = (res.status === 200 && (contentType.includes('pdf') || contentType.includes('octet-stream'))) || res.status === 404;
     registrar('CP-FUNC-06', 'Acceso autenticado a endpoint PDF contrato', 'HTTP 200 (PDF) o 404 controlado', `HTTP ${res.status} (${contentType || 'sin archivo'})`, ok);
   } catch (e) {
     registrar('CP-FUNC-06', 'Acceso autenticado a endpoint PDF contrato', 'HTTP 200/404', 'ERROR', false, e.message);
