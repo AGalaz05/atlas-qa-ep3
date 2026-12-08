@@ -54,7 +54,7 @@ jobs:
             sleep 2
           done
 
-          - name: 6.5. Sembrar datos QA aislados en PostgreSQL
+      - name: 6.5. Sembrar datos QA aislados en PostgreSQL
         run: |
           docker compose exec -T postgres psql -U postgres -d atlas -c "
             INSERT INTO empresas (id, nombre, correo) OVERRIDING SYSTEM VALUE VALUES (1, 'Empresa QA Alpha', 'alpha@qa.cl') ON CONFLICT DO NOTHING;
@@ -66,7 +66,7 @@ jobs:
             INSERT INTO clientes (id, nombre, correo, empresa_id) OVERRIDING SYSTEM VALUE VALUES (999, 'Cliente Empresa Beta', 'secreto@beta.cl', 2) ON CONFLICT DO NOTHING;
           "
 
-      - name: 7. Ejecutar Suite Automatizada EFT (13 casos + Carga 200 + Eficiencia)
+      - name: 7. Ejecutar Suite Automatizada EFT (14 casos + Carga 200 + Eficiencia)
         run: |
           node BACKEND/src/test_ep3.js
 
